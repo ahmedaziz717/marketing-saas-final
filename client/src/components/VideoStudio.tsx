@@ -963,6 +963,9 @@ export function VideoStudio({ initialPlanId }: { initialPlanId?: number }) {
                   </div>
                   <p className="text-xs leading-5 text-muted-foreground">
                     {dirty ? "Unsaved changes. " : ""}
+                    {!problem &&
+                      quote.data?.estimatedFromRates &&
+                      "Estimated from model rates. "}
                     {problem ??
                       "Your accepted credit price is fixed. There is no extra deduction after generation. Confirmed provider failures are refunded."}
                   </p>

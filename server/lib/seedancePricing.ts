@@ -58,6 +58,7 @@ export function seedanceCanvas(
 
 /** Metadata is resolved by the server, never accepted as a client cost override. */
 export type VideoPricingContext = {
+  outputSeconds?: number;
   sourceSeconds?: number;
   sourceRatio?: number;
   imageRatio?: number;
@@ -69,6 +70,9 @@ export function videoPricingContext(
   const source = refs.find(r => r.key === setup.sourceVideoKey);
   const image = refs.find(r => r.mimeType.startsWith("image/"));
   return {
+    outputSeconds: ["edit", "motion"].includes(setup.mode)
+      ? source?.durationSeconds
+      : setup.duration,
     sourceSeconds: source?.durationSeconds,
     sourceRatio:
       source?.width && source.height ? source.width / source.height : undefined,

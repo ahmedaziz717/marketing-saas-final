@@ -378,13 +378,17 @@ export const videoRouter = router({
           input.organizationId,
           input.setup
         );
-      const { quote } = await quotedVideoRequest(
+      const { quote, rate } = await quotedVideoRequest(
         db,
         input.organizationId,
         input.setup,
         refs
       );
-      return { credits: quote.credits, durationSeconds: quote.durationSeconds };
+      return {
+        credits: quote.credits,
+        durationSeconds: quote.durationSeconds,
+        estimatedFromRates: rate.costBasis === "published_rate_estimate",
+      };
     }),
   generate: protectedProcedure
     .input(videoGenerateInput)
