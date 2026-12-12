@@ -623,20 +623,28 @@ describe("durable video generation", () => {
         .where(eq(productImages.id, catalogImageId));
     }
   });
-  it("locks a descriptive token estimate through submission and measured-cost reconciliation", async () => {
+  it("locks a catalog estimate when live pricing prose cannot be parsed", async () => {
     const model = generationModel(
       "higgsfield:bytedance/seedance-2.5/reference-to-video"
     )!;
     state.estimate.mockRejectedValue(
-      new HiggsfieldQuoteUnavailableError(model.pricingNote)
+      new HiggsfieldQuoteUnavailableError("Pricing varies with the request.")
     );
-    const job = await queued({
+    const settings = {
       ...setup(),
       modelId: model.id,
-      resolution: "480p",
-      aspectRatio: "1:1",
+      resolution: "480p" as const,
+      aspectRatio: "1:1" as const,
       duration: 5,
+    };
+    const quote = await owner.video.quote({
+      organizationId: org,
+      setup: settings,
     });
+    expect(quote).toMatchObject({ credits: 206, estimatedFromRates: true });
+    expect(state.submit).not.toHaveBeenCalled();
+    expect(await state.db.select().from(creditLedger)).toEqual([]);
+    const job = await queued(settings);
     expect(job.credits).toBe(206);
     await tick();
     state.submit.mockResolvedValue({

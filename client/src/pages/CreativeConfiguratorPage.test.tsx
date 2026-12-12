@@ -34,6 +34,7 @@ const api = vi.hoisted(() => ({
   save: vi.fn(),
   generate: vi.fn(),
   videoQuoteError: null as Error | null,
+  estimatedVideo: false,
   videoSave: vi.fn(),
   videoGenerate: vi.fn(),
   role: "owner",
@@ -237,7 +238,7 @@ vi.mock("@/lib/trpc", () => ({
       draftPrompt: { useMutation: () => ({ mutateAsync: api.draftPrompt }) },
       quote: {
         useQuery: () => ({
-          data: { credits: 200 },
+          data: { credits: 200, estimatedFromRates: api.estimatedVideo },
           isFetching: false,
           error: api.videoQuoteError,
         }),
@@ -251,6 +252,7 @@ beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
   api.videoQuoteError = null;
+  api.estimatedVideo = false;
   api.role = "owner";
   api.org = 1;
   api.drafts = [];
@@ -1669,7 +1671,33 @@ it("keeps a valid Extend setup with an existing clip usable", async () => {
   expect(api.videoGenerate).not.toHaveBeenCalled();
 });
 
-it("does not replace a failed exact video quote with a teaser planning price", async () => {
+it("lets the user confirm an estimated video credit price", async () => {
+  api.estimatedVideo = true;
+  const config = newConfiguration();
+  config.kind = "video";
+  config.video = {
+    ...config.video,
+    modelId: DEFAULT_VIDEO_MODEL,
+    prompt: "Animate this lamp",
+    imageKeys: ["product_image:2"],
+  };
+  openSaved(config);
+  expect(
+    await screen.findByText(
+      "Estimated from model rates. Your accepted credit charge is fixed."
+    )
+  ).toBeTruthy();
+  clickJourney(screen.getByRole("button", { name: "Generate video" }));
+  expect(api.videoGenerate).not.toHaveBeenCalled();
+  clickJourney(screen.getByRole("button", { name: "Confirm · 200 credits" }));
+  await waitFor(() =>
+    expect(api.videoGenerate).toHaveBeenCalledWith(
+      expect.objectContaining({ quotedCredits: 200 })
+    )
+  );
+});
+
+it("does not replace an unavailable video estimate with a teaser planning price", async () => {
   api.videoQuoteError = new Error(
     "Upfront credit pricing is not available for this request."
   );
@@ -1683,7 +1711,7 @@ it("does not replace a failed exact video quote with a teaser planning price", a
   };
   openSaved(config);
   await waitFor(() =>
-    expect(screen.getByText("Exact quote unavailable")).toBeTruthy()
+    expect(screen.getByText("Credit estimate unavailable")).toBeTruthy()
   );
   expect(screen.queryByText("≈ 31 credits")).toBeNull();
   expect(
@@ -1695,7 +1723,7 @@ it("does not replace a failed exact video quote with a teaser planning price", a
   ).toBe(true);
   section(/AI Model Choose your engine/);
   expect(
-    screen.getByText(/Exact price unavailable for this setup/)
+    screen.getByText(/Credit estimate unavailable for this setup/)
   ).toBeTruthy();
   clickJourney(screen.getByRole("button", { name: "Save draft" }));
   await waitFor(() =>

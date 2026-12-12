@@ -683,13 +683,13 @@ function Configurator({
       ? quote.data?.credits
       : undefined;
   const ready = credits !== undefined && !busy && !(isImage && pendingImageJob);
-  const exactVideoQuoteFailed = !isImage && sameQuote && !!quote.error;
+  const videoQuoteFailed = !isImage && sameQuote && !!quote.error;
   const estimateCredits =
-    exactVideoQuoteFailed || missingVideoSource
+    videoQuoteFailed || missingVideoSource
       ? undefined
       : (credits ?? planning.data?.credits ?? selectedModel?.estimatedCredits);
-  const quoteLabel = exactVideoQuoteFailed
-    ? "Exact quote unavailable"
+  const quoteLabel = videoQuoteFailed
+    ? "Credit estimate unavailable"
     : missingVideoSource
       ? "Source video required for pricing"
       : estimateCredits != null
@@ -697,12 +697,14 @@ function Configurator({
         : planning.error
           ? "Credits unavailable"
           : "Calculating credits…";
-  const creditDetail = exactVideoQuoteFailed
+  const creditDetail = videoQuoteFailed
     ? "This setup cannot currently be priced. Refresh credits or choose another model; no generation has started."
     : missingVideoSource
       ? "Add an existing clip or choose Create from images."
       : credits !== undefined
-        ? "Total for this creative"
+        ? !isImage && videoQuote.data?.estimatedFromRates
+          ? "Estimated from model rates. Your accepted credit charge is fixed."
+          : "Total for this creative"
         : !sameQuote || planning.isFetching
           ? "Updating with your choices…"
           : (planning.data?.assumptions ??
@@ -2000,8 +2002,8 @@ function Configurator({
                 reason: reason ?? notice ?? undefined,
                 footer: (
                   <>
-                    {exactVideoQuoteFailed && m.id === setup.modelId
-                      ? "Exact price unavailable for this setup"
+                    {videoQuoteFailed && m.id === setup.modelId
+                      ? "Credit estimate unavailable for this setup"
                       : m.estimatedCredits != null
                         ? "≈ " +
                           m.estimatedCredits +
